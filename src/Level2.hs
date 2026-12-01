@@ -17,8 +17,14 @@ import Text.Read (readMaybe)
 -- пары, правое поддерево. Первая компонента пары по-прежнему игнорируется.
 -- Выберите минимально необходимый набор методов. Законы Ord — лекция 6.
 
-todoImpl ''Ord ''IntTree
-
+instance Ord IntTree where
+  compare IntLeaf IntLeaf = EQ
+  compare IntLeaf (IntNode _ _ _) = LT
+  compare (IntNode _ _ _) IntLeaf = GT
+  compare (IntNode l1 (_,y1) r1) (IntNode l2 (_,y2) r2) 
+    | l1 /= l2 = compare l1 l2
+    | y1 /= y2 = compare y1 y2
+    | otherwise = compare r1 r2
 
 -- 2.2. Циклический перебор.
 -- Реализуйте класс типов CycleEnum. Обе его функции cycSucc и cycPred
@@ -31,8 +37,13 @@ class CycleEnum a where
   cycSucc :: a -> a
   cycPred :: a -> a
 
-todoImpl ''CycleEnum ''Bool
-todoImpl ''CycleEnum ''Int8
+instance CycleEnum Bool where
+  cycSucc x = not x
+  cycPred x = not x
+
+instance CycleEnum Int8 where
+  cycSucc x = if x == maxBound then minBound else x + 1
+  cycPred x = if x == minBound then maxBound else x - 1
 
 
 -- 2.3. Обёртка для циклического перебора.
@@ -42,7 +53,9 @@ todoImpl ''CycleEnum ''Int8
 newtype Cycling a = Cycling a
   deriving newtype (Eq, Show, Bounded, Enum)
 
-todoImpl ''CycleEnum ''Cycling
+instance (Eq a, Bounded a, Enum a) => CycleEnum (Cycling a) where
+  cycSucc x = if x == maxBound then minBound else succ x
+  cycPred x = if x == minBound then maxBound else pred x
 
 
 -- 2.4. Печать строк матрицы.
@@ -56,8 +69,10 @@ todoImpl ''CycleEnum ''Cycling
 newtype Matrix a = Matrix [NonEmpty a]
   deriving Eq
 
-todoImpl ''Show ''Matrix
-
+instance Show a => Show (Matrix a) where
+  show matrix = case matrix of
+    Matrix [] -> "EMPTY"
+    Matrix elems -> List.intercalate "\n" $ map (show . NE.toList) elems
 
 -- 2.5. Разберите показанную матрицу.
 -- Для "EMPTY" верните Just (Matrix []). В остальных случаях каждая строка
@@ -82,7 +97,9 @@ parseMatrix raw = case lines raw of
         Just parsedRest -> Just (parsedRow : parsedRest)
 
     parseRow :: Read b => String -> Maybe (NonEmpty b)
-    parseRow = todo "2.5"
+    parseRow row = case readMaybe row of
+      Nothing -> Nothing
+      Just xs -> NE.nonEmpty xs
 
 
 -- 2.6. Сравнение структуры пары.
@@ -91,8 +108,8 @@ parseMatrix raw = case lines raw of
 -- сравните её через Eq, а второй компонентой пренебрегите.
 -- Напишите инстанс целиком, выбрав необходимые ограничения.
 
-todoImpl ''StructEq ''(,)
-
+instance Eq e => StructEq ((,) e) where
+  (==#) (l,_) (r,_) = l == r 
 
 -- 2.7. Функтор внутри списка, функции и пары.
 -- Преобразуется только a. Длина и порядок списка, окружение e и метка p
@@ -104,4 +121,5 @@ todoImpl ''StructEq ''(,)
 newtype PairReaderList e p a = PairReaderList
   { getPairReaderList :: [e -> (p, a)] }
 
-todoImpl ''Functor ''PairReaderList
+instance Functor (PairReaderList e p) where
+  fmap f (PairReaderList xs) = PairReaderList (map (fmap (fmap f)) xs)
